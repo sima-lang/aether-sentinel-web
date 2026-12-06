@@ -137,7 +137,6 @@ aether-sentinel-web/
 │   └── core/                 # сканер, детектор устройств, порты, ОС, уязвимости,
 │                             # история, монитор, whitelist, уведомления, отчёты, CVE, UDP
 ├── docs/screenshots/         # скриншоты для README
-├── assets/logo-mark.png      # логотип без прозрачных полей — для шапки дашборда
 ├── frontend/main.html        # дашборд (vanilla JS, без сборки)
 └── requirements.txt
 ```
