@@ -60,6 +60,9 @@
         #app-interface { display: none; flex-direction: column; height: 100%; }
         
         header { padding: 20px 30px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        /* Логотип в шапке: обрезанная версия logo.png без прозрачных полей */
+        .brand { display: flex; align-items: center; gap: 16px; }
+        .brand-logo { height: 44px; width: auto; filter: drop-shadow(0 0 10px rgba(14, 165, 233, 0.35)); }
         h1 { font-size: 22px; font-weight: 700; letter-spacing: 1px; }
         h1 span { color: var(--cyan); }
         .subtitle { color: var(--dim); font-size: 11px; margin-top: 4px; letter-spacing: 0.5px; }
@@ -148,9 +151,12 @@
     <!-- ИНТЕРФЕЙС -->
     <div id="app-interface">
         <header>
-            <div>
-                <h1>AETHER <span>SENTINEL</span></h1>
-                <div class="subtitle">PROFESSIONAL NETWORK SECURITY ASSESSMENT TOOL v6.0</div>
+            <div class="brand">
+                <img src="/static/assets/logo-mark.png" alt="Aether Sentinel" class="brand-logo">
+                <div>
+                    <h1>AETHER <span>SENTINEL</span></h1>
+                    <div class="subtitle">PROFESSIONAL NETWORK SECURITY ASSESSMENT TOOL v6.0</div>
+                </div>
             </div>
             <div class="controls">
                 <input type="number" id="portInput" value="1000" min="1" max="65535" placeholder="Ports">
