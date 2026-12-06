@@ -95,19 +95,30 @@ def ip_to_range(ip, netmask):
         base = ".".join(ip.split(".")[:3])
         return [f"{base}.{i}" for i in range(1, 255)]
 
-def ping(ip):
-    """Проверяет доступность устройства (ping)"""
+def ping_command(ip, timeout_ms=1000):
+    """Собирает кроссплатформенную команду ping.
+
+    Флаги таймаута различаются по платформам:
+      Linux (iputils):  -c <count>, -W <таймаут в СЕКУНДАХ>
+      macOS (BSD):      -c <count>, -W <таймаут в МИЛЛИСЕКУНДАХ>
+      Windows:          -n <count>, -w <таймаут в МИЛЛИСЕКУНДАХ>
+    Прежний вариант с `-W 1` на macOS означал 1 мс — хост почти всегда
+    считался недоступным; на Windows использовались Linux-флаги.
+    """
     system = platform.system()
     if system == "Windows":
-        cmd = ["ping", "-n", "1", "-w", "1000", ip]
-    else:
-        # -c 1: один пакет, -W 1: таймаут 1 сек (ЗАГЛАВНАЯ W!)
-        cmd = ["ping", "-c", "1", "-W", "1", ip]
-    
+        return ["ping", "-n", "1", "-w", str(timeout_ms), ip]
+    if system == "Darwin":
+        return ["ping", "-n", "-c", "1", "-W", str(timeout_ms), ip]
+    return ["ping", "-n", "-c", "1", "-W", str(max(1, round(timeout_ms / 1000))), ip]
+
+def ping(ip, timeout_ms=1000):
+    """Проверяет доступность устройства (ping). True — получен ответ."""
+    cmd = ping_command(ip, timeout_ms)
     try:
-        result = subprocess.run(cmd, capture_output=True, timeout=2)
+        result = subprocess.run(cmd, capture_output=True, timeout=timeout_ms / 1000 + 2)
         return result.returncode == 0
-    except:
+    except (subprocess.SubprocessError, OSError):
         return False
 
 def get_local_ip():

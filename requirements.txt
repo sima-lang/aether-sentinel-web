@@ -3,3 +3,13 @@ uvicorn
 pydantic
 websockets
 python-multipart
+
+# ===== ОТЧЁТЫ И РАСПИСАНИЕ =====
+# Без этих пакетов приложение работает, но эндпоинты возвращают 501:
+#   pandas + openpyxl — экспорт в XLSX
+#   reportlab         — экспорт в PDF
+#   schedule          — авто-сканирование по расписанию
+pandas
+openpyxl
+reportlab
+schedule

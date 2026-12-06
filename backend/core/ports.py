@@ -3,6 +3,19 @@ import socket
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 class PortScanner:
+    # Имена известных сервисов: используются в отчётах и экспорте
+    SERVICES = {
+        21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS", 80: "HTTP",
+        110: "POP3", 135: "MS RPC", 139: "NetBIOS", 143: "IMAP", 443: "HTTPS",
+        445: "SMB", 993: "IMAPS", 995: "POP3S", 1723: "PPTP", 3306: "MySQL",
+        3389: "RDP", 5432: "PostgreSQL", 5900: "VNC", 8080: "HTTP-alt", 8443: "HTTPS-alt",
+    }
+
+    @staticmethod
+    def get_service(port):
+        """Имя сервиса по номеру порта (для отчётов; 'unknown', если неизвестен)."""
+        return PortScanner.SERVICES.get(port, "unknown")
+
     @staticmethod
     def scan(ip, max_port=1024, timeout=0.5, workers=100):
         """

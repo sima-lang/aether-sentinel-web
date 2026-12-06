@@ -175,6 +175,8 @@
             <div style="display: flex; gap: 10px;">
                 <button class="action-btn secondary" onclick="clearTable()">🧹 Clear</button>
                 <button class="action-btn secondary" onclick="exportData('json')">💾 Export JSON</button>
+                <button class="action-btn secondary" onclick="exportData('pdf')">📄 Export PDF</button>
+                <button class="action-btn secondary" onclick="exportData('xlsx')">📊 Export XLSX</button>
             </div>
         </div>
 
@@ -218,17 +220,23 @@
                     <label style="display: block; color: var(--dim); margin-bottom: 8px; font-size: 12px;">TELEGRAM BOT TOKEN</label>
                     <input type="password" id="tgToken" placeholder="Enter your bot token..." style="width: 100%;">
                 </div>
+
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; color: var(--dim); margin-bottom: 8px; font-size: 12px;">TELEGRAM CHAT ID</label>
+                    <input type="text" id="tgChatId" placeholder="e.g. 123456789" style="width: 100%;">
+                </div>
                 
                 <div style="margin-bottom: 20px;">
                     <label style="display: block; color: var(--dim); margin-bottom: 8px; font-size: 12px;">AUTO-SCAN SCHEDULE</label>
                     <select id="scanSchedule" style="width: 100%;">
-                        <option value="disabled">Disabled</option>
+                        <option value="off">Disabled</option>
                         <option value="daily">Daily at 09:00</option>
                         <option value="weekly">Weekly on Monday</option>
                     </select>
                 </div>
                 
                 <button class="action-btn" onclick="saveSettings()" style="width: 100%;">Save Configuration</button>
+                <p id="settingsHint" style="color: var(--dim); font-size: 12px; margin-top: 12px;"></p>
             </div>
         </main>
 
@@ -276,6 +284,8 @@
                 splash.remove();
                 app.style.display = 'flex';
                 initWebSocket();
+                loadSettings();
+                loadReports();
             }, 800);
         }
 
@@ -286,6 +296,9 @@
             
             document.getElementById('tab-' + tabName).classList.add('active');
             event.target.classList.add('active');
+
+            if (tabName === 'reports') loadReports();
+            if (tabName === 'settings') loadSettings();
         }
 
         // Поиск/Фильтр
@@ -321,7 +334,7 @@
                     statusEl.className = 'status ready';
                     scanBtn.disabled = false;
                     progressEl.style.width = '100%';
-                    updateReports(msg.total);
+                    loadReports();
                 }
                 
                 if (msg.type === 'error') {
@@ -409,46 +422,107 @@
             statusEl.className = 'status';
         }
 
-        // Экспорт
-        function exportData(format) {
+        // Экспорт: отчёты формирует backend (JSON/HTML/TXT/XLSX/PDF)
+        async function exportData(format) {
             if (currentDevices.length === 0) {
                 alert("No data to export. Run a scan first.");
                 return;
             }
-            
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentDevices, null, 2));
-            const downloadAnchorNode = document.createElement('a');
-            downloadAnchorNode.setAttribute("href", dataStr);
-            downloadAnchorNode.setAttribute("download", `aether_audit_${Date.now()}.json`);
-            document.body.appendChild(downloadAnchorNode);
-            downloadAnchorNode.click();
-            downloadAnchorNode.remove();
+
+            const url = `/api/export?format=${encodeURIComponent(format)}`;
+            try {
+                const r = await fetch(url);
+                if (!r.ok) {
+                    let detail = r.statusText;
+                    try { detail = (await r.json()).detail || detail; } catch (e) {}
+                    alert("Export error: " + detail);
+                    return;
+                }
+                const blob = await r.blob();
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = `aether_audit_${Date.now()}.${format}`;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                URL.revokeObjectURL(link.href);
+            } catch (e) {
+                alert("Export error: " + e);
+            }
         }
 
-        // Сохранение настроек (заглушка)
-        function saveSettings() {
-            const token = document.getElementById('tgToken').value;
-            const schedule = document.getElementById('scanSchedule').value;
-            console.log("Saving settings:", { token, schedule });
-            alert("Settings saved locally! (Backend integration required for persistence)");
+        // Настройки: читаются и пишутся в data/config.json через backend
+        async function loadSettings() {
+            try {
+                const r = await fetch('/api/settings');
+                const cfg = await r.json();
+                document.getElementById('tgToken').value = '';
+                document.getElementById('tgToken').placeholder = cfg.telegram_token
+                    ? `сохранён (${cfg.telegram_token}) — введите новый, чтобы заменить`
+                    : 'Enter your bot token...';
+                document.getElementById('tgChatId').value = cfg.telegram_chat_id || '';
+                document.getElementById('scanSchedule').value = cfg.scan_schedule || 'off';
+                document.getElementById('settingsHint').textContent =
+                    'Токен хранится в data/config.json и не отдаётся в браузер целиком.';
+            } catch (e) {
+                document.getElementById('settingsHint').textContent = 'Не удалось прочитать настройки: ' + e;
+            }
         }
 
-        // Обновление отчетов
-        function updateReports(count) {
+        async function saveSettings() {
+            const token = document.getElementById('tgToken').value.trim();
+            const chatId = document.getElementById('tgChatId').value.trim();
+            const body = {
+                scan_schedule: document.getElementById('scanSchedule').value,
+                scan_time: '09:00',
+                scan_day: 'monday'
+            };
+            // Пустые поля не затирают уже сохранённые значения
+            if (token) body.telegram_token = token;
+            if (chatId) body.telegram_chat_id = chatId;
+
+            try {
+                const r = await fetch('/api/settings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const j = await r.json();
+                document.getElementById('settingsHint').textContent = j.message || (r.ok ? 'Сохранено' : 'Ошибка');
+                statusEl.textContent = r.ok ? 'SETTINGS SAVED' : 'SETTINGS ERROR';
+            } catch (e) {
+                document.getElementById('settingsHint').textContent = 'Ошибка сохранения: ' + e;
+            }
+        }
+
+        // Отчёты: список файлов из reports/ + скачивание
+        async function loadReports() {
             const list = document.getElementById('report-list');
-            if (list.innerHTML.includes('// No reports')) list.innerHTML = '';
-            
-            const report = document.createElement('div');
-            report.style.padding = '10px';
-            report.style.borderBottom = '1px solid var(--border)';
-            report.style.display = 'flex';
-            report.style.justifyContent = 'space-between';
-            report.innerHTML = `
-                <span>Audit #${Date.now().toString().slice(-6)}</span>
-                <span style="color: var(--success)">${count} hosts found</span>
-                <span>${new Date().toLocaleString()}</span>
-            `;
-            list.prepend(report);
+            try {
+                const r = await fetch('/api/reports');
+                const j = await r.json();
+                if (!j.reports || j.reports.length === 0) {
+                    list.innerHTML = '// No reports generated yet...';
+                    return;
+                }
+                list.innerHTML = '';
+                j.reports.forEach(rep => {
+                    const row = document.createElement('div');
+                    row.style.padding = '10px';
+                    row.style.borderBottom = '1px solid var(--border)';
+                    row.style.display = 'flex';
+                    row.style.justifyContent = 'space-between';
+                    row.style.gap = '12px';
+                    row.innerHTML = `
+                        <span>${rep.name}</span>
+                        <span style="color: var(--dim)">${(rep.size / 1024).toFixed(1)} KB</span>
+                        <a href="/api/reports/${encodeURIComponent(rep.name)}" style="color: var(--cyan)">download</a>
+                    `;
+                    list.appendChild(row);
+                });
+            } catch (e) {
+                list.innerHTML = '// Не удалось загрузить отчёты: ' + e;
+            }
         }
     </script>
 </body>
