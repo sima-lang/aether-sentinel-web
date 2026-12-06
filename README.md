@@ -35,6 +35,25 @@ Backend — Python 3.12 + FastAPI + WebSocket, frontend — один HTML-фай
 - Telegram-токен и chat id, расписание — сохраняются в `data/config.json` через `/api/settings`.
 - Токен не отдаётся в браузер целиком (только маска).
 
+## 📸 Как это выглядит
+
+**Дашборд после сканирования** — устройства, производитель по MAC, открытые порты и оценка риска.
+IP и MAC устройства на скриншоте скрыты.
+
+![Дашборд Aether Sentinel](docs/screenshots/1-dashboard.png)
+
+**Настройки** — Telegram-бот, chat id и расписание авто-сканирования (пишутся в `data/config.json`).
+
+![Настройки](docs/screenshots/2-settings.png)
+
+**Отчёты** — список сформированных файлов со скачиванием.
+
+![Отчёты](docs/screenshots/3-reports.png)
+
+**Экран запуска**
+
+![Сплэш](docs/screenshots/4-splash.png)
+
 ## 🚀 Установка
 
 Требуется Python 3.12+ и `policykit-1` (для `pkexec`).
@@ -45,8 +64,7 @@ cd aether-sentinel-web
 pip install -r requirements.txt
 
 # Опционально: база производителей по MAC (иначе вендор = «Неизвестно»)
-mkdir -p data
-curl -o data/vendors.json https://raw.githubusercontent.com/nicko170/mac-vendor-lookup/master/data/mac-vendors.json
+python scripts/update_vendors.py    # официальные реестры IEEE: ~55 000 записей, ~2 МБ
 ```
 
 Запуск (запросит права администратора через GUI-диалог PolicyKit):
@@ -112,10 +130,13 @@ python build.py --slim --clean   # только ядро/API, без отчёт�
 ```
 aether-sentinel-web/
 ├── launcher.py               # запуск backend через pkexec + открытие браузера
+├── build.py                  # сборка onefile через PyInstaller (есть режим --slim)
+├── scripts/update_vendors.py # генерация data/vendors.json из реестров IEEE
 ├── backend/
 │   ├── main.py               # FastAPI: WebSocket + REST API
 │   └── core/                 # сканер, детектор устройств, порты, ОС, уязвимости,
 │                             # история, монитор, whitelist, уведомления, отчёты, CVE, UDP
+├── docs/screenshots/         # скриншоты для README
 ├── frontend/main.html        # дашборд (vanilla JS, без сборки)
 └── requirements.txt
 ```
