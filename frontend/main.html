@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aether Sentinel | Net Audit v6.0</title>
+    <style>
+        :root {
+            --bg: #0b0f19;
+            --panel: #151b2b;
+            --cyan: #0ea5e9;
+            --text: #e2e8f0;
+            --dim: #64748b;
+            --border: rgba(255, 255, 255, 0.05);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+        /* --- SPLASH SCREEN --- */
+        #splash-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #1a233a 0%, #0b0f19 70%);
+            z-index: 9999; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; 
+            transition: opacity 0.8s ease-out, visibility 0.8s;
+        }
+        .glow-bg {
+            position: absolute; width: 400px; height: 400px;
+            background: radial-gradient(circle, rgba(14, 165, 233, 0.15) 0%, transparent 70%);
+            filter: blur(40px); pointer-events: none; animation: pulse-glow 3s infinite alternate;
+        }
+        @keyframes pulse-glow { from { opacity: 0.5; transform: scale(0.9); } to { opacity: 1; transform: scale(1.1); } }
+        .logo-img {
+            max-width: 280px; margin-bottom: 40px; 
+            filter: drop-shadow(0 0 20px rgba(14, 165, 233, 0.4));
+            animation: materialize 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            opacity: 0; transform: scale(0.95);
+        }
+        @keyframes materialize { to { opacity: 1; transform: scale(1); } }
+        .init-text {
+            color: var(--cyan); font-family: 'Courier New', monospace; 
+            font-size: 14px; letter-spacing: 4px; text-transform: uppercase;
+            margin-bottom: 40px; animation: fadeInText 1s 0.5s forwards; opacity: 0;
+        }
+        @keyframes fadeInText { to { opacity: 1; } }
+        .enter-btn {
+            padding: 14px 48px; background: transparent; 
+            border: 1px solid var(--cyan); color: var(--cyan);
+            font-family: 'Courier New', monospace; font-size: 14px; 
+            letter-spacing: 2px; cursor: pointer; transition: all 0.3s;
+            animation: fadeInText 1s 1s forwards; opacity: 0; text-transform: uppercase;
+        }
+        .enter-btn:hover { background: var(--cyan); color: var(--bg); box-shadow: 0 0 20px rgba(14, 165, 233, 0.4); }
+
+        /* --- MAIN INTERFACE --- */
+        #app-interface { display: none; flex-direction: column; height: 100%; }
+        
+        header { padding: 20px 30px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        h1 { font-size: 22px; font-weight: 700; letter-spacing: 1px; }
+        h1 span { color: var(--cyan); }
+        .subtitle { color: var(--dim); font-size: 11px; margin-top: 4px; letter-spacing: 0.5px; }
+
+        .controls { display: flex; gap: 12px; align-items: center; }
+        input[type="number"], input[type="text"], select {
+            background: var(--panel); border: 1px solid var(--border);
+            color: var(--text); padding: 10px 14px; border-radius: 6px;
+            font-size: 13px; outline: none;
+        }
+        input[type="number"] { width: 90px; }
+        input[type="text"] { width: 250px; }
+        button.action-btn {
+            background: var(--cyan); color: var(--bg); border: none;
+            padding: 10px 24px; border-radius: 6px; font-weight: 600;
+            cursor: pointer; transition: all 0.2s; font-size: 13px;
+        }
+        button.action-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        button.action-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        button.secondary { background: transparent; border: 1px solid var(--border); color: var(--dim); }
+        button.secondary:hover { border-color: var(--text); color: var(--text); }
+
+        /* --- TABS & TOOLBAR --- */
+        nav.tabs { display: flex; gap: 10px; padding: 0 30px; border-bottom: 1px solid var(--border); background: rgba(0,0,0,0.2); }
+        .tab-btn {
+            background: transparent; border: none; color: var(--dim);
+            padding: 15px 20px; cursor: pointer; font-weight: 600;
+            border-bottom: 2px solid transparent; transition: all 0.2s;
+        }
+        .tab-btn:hover { color: var(--text); }
+        .tab-btn.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+        
+        .toolbar { padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; }
+        
+        main.tab-content { flex: 1; padding: 30px; overflow-y: auto; display: none; }
+        main.tab-content.active { display: block; }
+
+        /* --- TABLES --- */
+        .table-container {
+            background: var(--panel); border-radius: 12px; overflow: hidden;
+            border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            text-align: left; padding: 16px 20px; color: var(--dim);
+            font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+            border-bottom: 1px solid var(--border); background: rgba(0,0,0,0.2);
+        }
+        td {
+            padding: 14px 20px; border-bottom: 1px solid var(--border);
+            font-size: 13px; font-family: 'Consolas', monospace;
+        }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: rgba(14, 165, 233, 0.03); }
+        
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; font-family: 'Segoe UI', sans-serif; }
+        .badge-low { background: rgba(16, 185, 129, 0.15); color: var(--success); }
+        .badge-med { background: rgba(245, 158, 11, 0.15); color: var(--warning); }
+        .badge-high { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+        
+        .empty-state { text-align: center; padding: 80px; color: var(--dim); font-style: italic; font-family: 'Courier New', monospace; }
+
+        /* --- FOOTER --- */
+        footer {
+            padding: 15px 30px; background: var(--panel);
+            border-top: 1px solid var(--border); display: flex;
+            justify-content: space-between; align-items: center; font-size: 12px; color: var(--dim);
+        }
+        .progress-bar { width: 300px; height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--cyan); width: 0%; transition: width 0.3s ease; box-shadow: 0 0 10px var(--cyan); }
+        .status { font-weight: 600; letter-spacing: 0.5px; }
+        .status.scanning { color: var(--warning); }
+        .status.ready { color: var(--success); }
+    </style>
+</head>
+<body>
+
+    <!-- ЗАСТАВКА -->
+    <div id="splash-screen">
+        <div class="glow-bg"></div>
+        <img src="/static/logo.png" alt="Aether Labs" class="logo-img">
+        <div class="init-text">INITIALIZING AETHER SENTINEL<span class="dots">...</span></div>
+        <button class="enter-btn" onclick="enterSystem()">ENTER SYSTEM ▶</button>
+    </div>
+
+    <!-- ИНТЕРФЕЙС -->
+    <div id="app-interface">
+        <header>
+            <div>
+                <h1>AETHER <span>SENTINEL</span></h1>
+                <div class="subtitle">PROFESSIONAL NETWORK SECURITY ASSESSMENT TOOL v6.0</div>
+            </div>
+            <div class="controls">
+                <input type="number" id="portInput" value="1000" min="1" max="65535" placeholder="Ports">
+                <label style="display:flex;align-items:center;gap:5px;color:var(--dim);font-size:12px;cursor:pointer;">
+                    <input type="checkbox" id="fullScanCheck"> Full Scan
+                </label>
+                <button id="scanBtn" class="action-btn" onclick="startScan()">SCAN NETWORK</button>
+            </div>
+        </header>
+
+        <nav class="tabs">
+            <button class="tab-btn active" onclick="switchTab('devices')">🖥️ Devices</button>
+            <button class="tab-btn" onclick="switchTab('vulns')">⚠️ Vulnerabilities</button>
+            <button class="tab-btn" onclick="switchTab('settings')">⚙️ Settings</button>
+            <button class="tab-btn" onclick="switchTab('reports')">📊 Reports</button>
+        </nav>
+
+        <div class="toolbar">
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <input type="text" id="searchInput" placeholder="Filter by IP or Vendor...">
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="action-btn secondary" onclick="clearTable()">🧹 Clear</button>
+                <button class="action-btn secondary" onclick="exportData('json')">💾 Export JSON</button>
+            </div>
+        </div>
+
+        <!-- Вкладка Устройства -->
+        <main id="tab-devices" class="tab-content active">
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>IP Address</th>
+                            <th>MAC Address</th>
+                            <th>Vendor</th>
+                            <th>OS</th>
+                            <th>Open Ports</th>
+                            <th>Risk Level</th>
+                        </tr>
+                    </thead>
+                    <tbody id="deviceTable">
+                        <tr><td colspan="6" class="empty-state">// WAITING FOR SCAN INITIATION...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+
+        <!-- Вкладка Уязвимости -->
+        <main id="tab-vulns" class="tab-content">
+            <div class="table-container" style="padding: 20px;">
+                <h3 style="color: var(--cyan); margin-bottom: 15px;">Detected Vulnerabilities</h3>
+                <div id="vuln-list" style="font-family: monospace; color: var(--dim); padding: 20px;">
+                    // Run a scan to detect vulnerabilities...
+                </div>
+            </div>
+        </main>
+
+        <!-- Вкладка Настройки -->
+        <main id="tab-settings" class="tab-content">
+            <div class="table-container" style="padding: 30px; max-width: 600px;">
+                <h3 style="color: var(--cyan); margin-bottom: 20px;">System Configuration</h3>
+                
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; color: var(--dim); margin-bottom: 8px; font-size: 12px;">TELEGRAM BOT TOKEN</label>
+                    <input type="password" id="tgToken" placeholder="Enter your bot token..." style="width: 100%;">
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; color: var(--dim); margin-bottom: 8px; font-size: 12px;">AUTO-SCAN SCHEDULE</label>
+                    <select id="scanSchedule" style="width: 100%;">
+                        <option value="disabled">Disabled</option>
+                        <option value="daily">Daily at 09:00</option>
+                        <option value="weekly">Weekly on Monday</option>
+                    </select>
+                </div>
+                
+                <button class="action-btn" onclick="saveSettings()" style="width: 100%;">Save Configuration</button>
+            </div>
+        </main>
+
+        <!-- Вкладка Отчеты -->
+        <main id="tab-reports" class="tab-content">
+            <div class="table-container" style="padding: 30px;">
+                <h3 style="color: var(--cyan); margin-bottom: 20px;">Audit History</h3>
+                <div id="report-list" style="font-family: monospace; color: var(--dim); padding: 20px;">
+                    // No reports generated yet...
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <div class="status ready" id="statusText">SYSTEM READY</div>
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            <div id="clock">--:--:--</div>
+        </footer>
+    </div>
+
+    <script>
+        let ws = null;
+        const tbody = document.getElementById('deviceTable');
+        const statusEl = document.getElementById('statusText');
+        const progressEl = document.getElementById('progressFill');
+        const scanBtn = document.getElementById('scanBtn');
+        let currentDevices = [];
+
+        // Часы
+        function updateClock() {
+            document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-US', {hour12: false});
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Вход в систему
+        function enterSystem() {
+            const splash = document.getElementById('splash-screen');
+            const app = document.getElementById('app-interface');
+            
+            splash.style.opacity = '0';
+            splash.style.visibility = 'hidden';
+            
+            setTimeout(() => {
+                splash.remove();
+                app.style.display = 'flex';
+                initWebSocket();
+            }, 800);
+        }
+
+        // Переключение вкладок
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById('tab-' + tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // Поиск/Фильтр
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            const term = e.target.value.toLowerCase();
+            const rows = tbody.querySelectorAll('tr');
+            rows.forEach(row => {
+                if (row.querySelector('.empty-state')) return;
+                const text = row.innerText.toLowerCase();
+                row.style.display = text.includes(term) ? '' : 'none';
+            });
+        });
+
+        // WebSocket
+        function initWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${window.location.host}/ws/scan`);
+
+            ws.onopen = () => console.log("✅ Connected to Aether Core");
+            
+            ws.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+                
+                if (msg.type === 'device') {
+                    addDevice(msg.data);
+                    currentDevices.push(msg.data);
+                    updateVulnList(msg.data);
+                }
+                if (msg.type === 'progress') progressEl.style.width = msg.value + '%';
+                
+                if (msg.type === 'complete') {
+                    statusEl.textContent = `AUDIT COMPLETE: ${msg.total} HOSTS FOUND`;
+                    statusEl.className = 'status ready';
+                    scanBtn.disabled = false;
+                    progressEl.style.width = '100%';
+                    updateReports(msg.total);
+                }
+                
+                if (msg.type === 'error') {
+                    statusEl.textContent = `ERROR: ${msg.message}`;
+                    statusEl.className = 'status';
+                    scanBtn.disabled = false;
+                }
+            };
+
+            ws.onclose = () => {
+                if (!scanBtn.disabled) return;
+                statusEl.textContent = 'CONNECTION LOST';
+                scanBtn.disabled = false;
+            };
+        }
+
+        // Сканирование
+        function startScan() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert("Connection lost. Please refresh page.");
+                return;
+            }
+            
+            currentDevices = [];
+            tbody.innerHTML = '<tr><td colspan="6" class="empty-state">// SCANNING IN PROGRESS...</td></tr>';
+            document.getElementById('vuln-list').innerHTML = '// Analyzing...';
+            
+            progressEl.style.width = '0%';
+            statusEl.textContent = 'SCANNING...';
+            statusEl.className = 'status scanning';
+            scanBtn.disabled = true;
+
+            const port = document.getElementById('portInput').value || 1000;
+            const full = document.getElementById('fullScanCheck').checked;
+            
+            ws.send(JSON.stringify({ ports: parseInt(port), full_scan: full }));
+        }
+
+        // Добавление устройства
+        function addDevice(d) {
+            const emptyRow = tbody.querySelector('.empty-state');
+            if (emptyRow) emptyRow.parentElement.remove();
+
+            const riskClass = d.risk_score === 0 ? 'low' : d.risk_score <= 2 ? 'med' : 'high';
+            const riskLabel = d.risk_score === 0 ? 'LOW' : d.risk_score <= 2 ? 'MEDIUM' : 'HIGH';
+            const portsStr = d.ports && d.ports.length ? d.ports.join(', ') : 'None';
+
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${d.ip}</td>
+                <td>${d.mac || 'N/A'}</td>
+                <td>${d.vendor || 'Unknown'}</td>
+                <td>${d.os || '?'}</td>
+                <td style="font-family: Consolas, monospace;">${portsStr}</td>
+                <td><span class="badge badge-${riskClass}">${riskLabel} (${d.risk_score})</span></td>
+            `;
+            tbody.appendChild(row);
+        }
+
+        // Обновление списка уязвимостей
+        function updateVulnList(device) {
+            const list = document.getElementById('vuln-list');
+            if (list.innerHTML.includes('// Analyzing')) list.innerHTML = '';
+            
+            if (device.vulnerabilities && device.vulnerabilities.length > 0) {
+                device.vulnerabilities.forEach(v => {
+                    const item = document.createElement('div');
+                    item.style.marginBottom = '10px';
+                    item.style.padding = '10px';
+                    item.style.background = 'rgba(239, 68, 68, 0.05)';
+                    item.style.borderLeft = '2px solid var(--danger)';
+                    item.innerHTML = `<strong style="color:var(--danger)">[${v.id || 'CVE-UNKNOWN'}]</strong> ${v.description || 'Unknown vulnerability'} on ${device.ip}`;
+                    list.appendChild(item);
+                });
+            }
+        }
+
+        // Очистка
+        function clearTable() {
+            currentDevices = [];
+            tbody.innerHTML = '<tr><td colspan="6" class="empty-state">// WAITING FOR SCAN INITIATION...</td></tr>';
+            document.getElementById('vuln-list').innerHTML = '// Run a scan to detect vulnerabilities...';
+            progressEl.style.width = '0%';
+            statusEl.textContent = 'CLEARED';
+            statusEl.className = 'status';
+        }
+
+        // Экспорт
+        function exportData(format) {
+            if (currentDevices.length === 0) {
+                alert("No data to export. Run a scan first.");
+                return;
+            }
+            
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentDevices, null, 2));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", `aether_audit_${Date.now()}.json`);
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        // Сохранение настроек (заглушка)
+        function saveSettings() {
+            const token = document.getElementById('tgToken').value;
+            const schedule = document.getElementById('scanSchedule').value;
+            console.log("Saving settings:", { token, schedule });
+            alert("Settings saved locally! (Backend integration required for persistence)");
+        }
+
+        // Обновление отчетов
+        function updateReports(count) {
+            const list = document.getElementById('report-list');
+            if (list.innerHTML.includes('// No reports')) list.innerHTML = '';
+            
+            const report = document.createElement('div');
+            report.style.padding = '10px';
+            report.style.borderBottom = '1px solid var(--border)';
+            report.style.display = 'flex';
+            report.style.justifyContent = 'space-between';
+            report.innerHTML = `
+                <span>Audit #${Date.now().toString().slice(-6)}</span>
+                <span style="color: var(--success)">${count} hosts found</span>
+                <span>${new Date().toLocaleString()}</span>
+            `;
+            list.prepend(report);
+        }
+    </script>
+</body>
+</html>
